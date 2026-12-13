@@ -34,9 +34,10 @@ NEXT_PUBLIC_FIREBASE_APP_ID=...
 ### 2. Telegram-бот
 
 1. Напиши `@BotFather` в Telegram → `/newbot` → получи токен.
-2. Напиши своему боту любое сообщение.
-3. Открой `https://api.telegram.org/bot<ТОКЕН>/getUpdates` и найди `"chat":{"id":123456789`.
-4. Запиши в `.env.local`:
+2. Запиши токен в `.env.local` в `TELEGRAM_BOT_TOKEN`.
+3. Напиши своему боту `/start`.
+4. Выполни `npm run chatid` — скрипт напечатает chat id.
+5. Запиши этот id в `.env.local`:
 
 ```
 TELEGRAM_BOT_TOKEN=123456:ABC...
@@ -48,8 +49,8 @@ SITE_URL=https://твой-сайт.web.app
 
 ### 3. Проект Firebase для деплоя
 
-В `.firebaserc` замени `CHANGE-ME-YOUR-PROJECT-ID` на id своего проекта.
-Или выполни `npx firebase-tools login` и `npx firebase-tools use --add`.
+В `.firebaserc` уже записан проект `lastcode887`. Если id другой — замени его там же.
+Включи Hosting: Build → Hosting → Get started.
 
 ## Запуск локально
 
@@ -95,7 +96,25 @@ npm run deploy
 ```
 
 `npm run deploy` собирает сайт и загружает его вместе с правилами базы.
-Сайт откроется на `https://<project-id>.web.app`.
+Сайт откроется на `https://lastcode887.web.app`.
+
+## Авто-деплой из GitHub
+
+Файл `.github/workflows/deploy.yml` собирает сайт и выкладывает его на Firebase
+при каждом `git push` в ветку `main`. Работает на бесплатном плане.
+
+Один раз добавь ключи в GitHub: репозиторий → Settings → Secrets and variables →
+Actions → New repository secret.
+
+| Имя секрета | Что положить |
+| --- | --- |
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | из консоли Firebase (веб-приложение) |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | `lastcode887.firebaseapp.com` |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | `lastcode887` |
+| `NEXT_PUBLIC_FIREBASE_APP_ID` | из консоли Firebase (веб-приложение) |
+| `FIREBASE_SERVICE_ACCOUNT` | **всё содержимое** файла `service-account.json` |
+
+Проверить: вкладка Actions в GitHub → workflow «Deploy to Firebase».
 
 ## Что менять
 

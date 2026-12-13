@@ -3,6 +3,10 @@
 //
 // Схема: терминал -> кнопка в Telegram -> одноразовая ссылка -> браузер.
 // Ссылка содержит ключ Firebase (custom token) с меткой admin: true.
+//
+// Бот работает и без ключа сервисного аккаунта: тогда он отвечает на /start,
+// /id и /admin подсказкой, чего не хватает. Ссылку входа он выдаёт только
+// когда service-account.json на месте.
 
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -22,14 +26,29 @@ function fail(message) {
 }
 
 if (!BOT_TOKEN) fail("Нет TELEGRAM_BOT_TOKEN в .env.local");
-if (!CHAT_ID) fail("Нет TELEGRAM_CHAT_ID в .env.local");
-if (!fs.existsSync(FIREBASE_SERVICE_ACCOUNT)) {
-  fail(`Нет файла ключа: ${FIREBASE_SERVICE_ACCOUNT}. Скачай его в Firebase: Настройки проекта -> Сервисные аккаунты.`);
+if (!CHAT_ID) {
+  fail(
+    "Нет TELEGRAM_CHAT_ID в .env.local. Отправь боту /start и запусти: npm run chatid"
+  );
 }
 
-admin.initializeApp({
-  credential: admin.credential.cert(JSON.parse(fs.readFileSync(FIREBASE_SERVICE_ACCOUNT, "utf8"))),
-});
+const hasKey = fs.existsSync(FIREBASE_SERVICE_ACCOUNT);
+if (hasKey) {
+  admin.initializeApp({
+    credential: admin.credential.cert(
+      JSON.parse(fs.readFileSync(FIREBASE_SERVICE_ACCOUNT, "utf8"))
+    ),
+  });
+}
+
+const KEY_HELP =
+  `Ключ Firebase не найден: ${FIREBASE_SERVICE_ACCOUNT}\n\n` +
+  "Как получить:\n" +
+  "1. console.firebase.google.com -> твой проект\n" +
+  "2. Настройки проекта -> Сервисные аккаунты\n" +
+  "3. «Создать новый закрытый ключ»\n" +
+  "4. Положи файл в папку проекта как service-account.json\n" +
+  "5. Перезапусти npm run admin";
 
 const pending = new Map(); // nonce -> время создания
 const TTL = 5 * 60 * 1000;
@@ -46,6 +65,10 @@ async function tg(method, body) {
 }
 
 async function askConfirm() {
+  if (!hasKey) {
+    await tg("sendMessage", { chat_id: CHAT_ID, text: KEY_HELP });
+    return;
+  }
   for (const [nonce, at] of pending) if (Date.now() - at > TTL) pending.delete(nonce);
   const nonce = randomUUID();
   pending.set(nonce, Date.now());
@@ -91,10 +114,10 @@ async function handle(update) {
       return;
     }
     if (data.startsWith("ok:")) {
-      const ok = await approve(data.slice(3));
+      const ok = hasKey ? await approve(data.slice(3)) : false;
       await tg("answerCallbackQuery", {
         callback_query_id: cq.id,
-        text: ok ? "Вход разрешён" : "Ссылка запроса устарела",
+        text: ok ? "Вход разрешён" : hasKey ? "Ссылка запроса устарела" : "Нет ключа Firebase",
       });
     }
     return;
@@ -103,18 +126,55 @@ async function handle(update) {
   const msg = update.message;
   if (!msg) return;
   if (String(msg.chat.id) !== String(CHAT_ID)) {
-    await tg("sendMessage", { chat_id: msg.chat.id, text: "Это личный бот." });
+    await tg("sendMessage", {
+      chat_id: msg.chat.id,
+      text: `Это личный бот. Твой chat id: ${msg.chat.id}`,
+    });
     return;
   }
+
   const text = String(msg.text ?? "");
-  if (text.startsWith("/start") || text.startsWith("/admin")) await askConfirm();
-  else if (text.startsWith("/id")) await tg("sendMessage", { chat_id: CHAT_ID, text: `chat id: ${msg.chat.id}` });
+
+  if (text.startsWith("/start") || text.startsWith("/help")) {
+    if (!hasKey) {
+      await tg("sendMessage", { chat_id: CHAT_ID, text: KEY_HELP });
+      return;
+    }
+    await tg("sendMessage", {
+      chat_id: CHAT_ID,
+      text: "Я бот портфолио. Отправь /admin — пришлю кнопку входа в админку.",
+    });
+    return;
+  }
+  if (text.startsWith("/admin")) await askConfirm();
+  else if (text.startsWith("/id")) {
+    await tg("sendMessage", { chat_id: CHAT_ID, text: `chat id: ${msg.chat.id}` });
+  } else {
+    await tg("sendMessage", {
+      chat_id: CHAT_ID,
+      text: "Команды: /admin — вход в админку, /id — chat id, /help — помощь.",
+    });
+  }
 }
 
 async function loop() {
+  try {
+    await tg("setMyCommands", {
+      commands: [
+        { command: "admin", description: "Вход в админку" },
+        { command: "id", description: "Показать chat id" },
+        { command: "help", description: "Помощь" },
+      ],
+    });
+  } catch (e) {
+    console.error("[меню]", e.message);
+  }
+
+  console.log(`\nБот на связи. Адрес сайта: ${SITE_URL}`);
+  if (!hasKey) console.log(`[внимание] нет файла ${FIREBASE_SERVICE_ACCOUNT} — ссылку входа бот не выдаст`);
+  console.log("Открой Telegram и отправь боту /admin. Жду…\n");
+
   let offset = 0;
-  console.log(`\nБот готов. Адрес сайта: ${SITE_URL}`);
-  console.log("Открой Telegram и отправь боту /admin (или /start). Жду…\n");
   for (;;) {
     try {
       const updates = await tg("getUpdates", {
