@@ -1,0 +1,29 @@
+rules_version = '2';
+
+// Правила доступа к базе.
+// Читать может любой человек. Писать — только владелец, который вошёл через npm run admin
+// (такая сессия получает метку admin: true).
+// Ещё один случай: любой посетитель может увеличить счётчик просмотров ровно на 1.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
+    }
+
+    match /projects/{projectId} {
+      allow get, list: if resource.data.published == true || isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        resource.data.published == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+        && request.resource.data.views == resource.data.views + 1
+      );
+    }
+
+    // Всё остальное закрыто.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
