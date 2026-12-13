@@ -19,7 +19,7 @@ type Props = {
 };
 
 export default function AiTools(props: Props) {
-  const [provider, setProvider] = useState<Provider>("groq");
+  const [provider, setProvider] = useState<Provider>("gemini");
   const [key, setKey] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState("");
@@ -140,8 +140,8 @@ export default function AiTools(props: Props) {
             onChange={(e) => saveKey(key, e.target.value as Provider)}
             style={{ maxWidth: 240 }}
           >
-            <option value="groq">Groq (console.groq.com/keys)</option>
             <option value="gemini">Google Gemini (aistudio.google.com/apikey)</option>
+            <option value="groq">Groq (console.groq.com/keys)</option>
           </select>
         </div>
         <div className="field">
