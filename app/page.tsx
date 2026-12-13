@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { collection, doc, getDocs, increment, query, updateDoc, where } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, firebaseReady } from "@/lib/firebase";
 import { Project, kindLabels } from "@/lib/types";
 import { site } from "@/content/site";
 
@@ -18,6 +18,10 @@ export default function Home() {
   const [open, setOpen] = useState<Project | null>(null);
 
   useEffect(() => {
+    if (!firebaseReady) {
+      setLoading(false);
+      return;
+    }
     const q = query(collection(db, "projects"), where("published", "==", true));
     getDocs(q)
       .then((snap) => {
@@ -96,6 +100,12 @@ export default function Home() {
         ))}
       </div>
 
+      {!firebaseReady ? (
+        <div className="notice">
+          База ещё не подключена. Открой админку — там пошаговая настройка.
+        </div>
+      ) : null}
+
       {error ? (
         <div className="notice">
           Не удалось загрузить проекты: {error}
@@ -104,7 +114,7 @@ export default function Home() {
         </div>
       ) : null}
 
-      {loading ? (
+      {!firebaseReady ? null : loading ? (
         <p className="muted">Загружаю…</p>
       ) : visible.length === 0 ? (
         <p className="muted">Пока пусто. Добавь проекты в админке.</p>

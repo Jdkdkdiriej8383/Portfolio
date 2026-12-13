@@ -9,3 +9,4 @@ service-account.json
 next-env.d.ts
 tsconfig.tsbuildinfo
 .firebase/
+AGENTS.md
