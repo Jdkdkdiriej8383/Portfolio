@@ -10,7 +10,8 @@
 
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
-import admin from "firebase-admin";
+import { cert, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 
 const {
   TELEGRAM_BOT_TOKEN: BOT_TOKEN,
@@ -34,10 +35,8 @@ if (!CHAT_ID) {
 
 const hasKey = fs.existsSync(FIREBASE_SERVICE_ACCOUNT);
 if (hasKey) {
-  admin.initializeApp({
-    credential: admin.credential.cert(
-      JSON.parse(fs.readFileSync(FIREBASE_SERVICE_ACCOUNT, "utf8"))
-    ),
+  initializeApp({
+    credential: cert(JSON.parse(fs.readFileSync(FIREBASE_SERVICE_ACCOUNT, "utf8"))),
   });
 }
 
@@ -90,7 +89,7 @@ async function approve(nonce) {
   pending.delete(nonce);
   if (Date.now() - at > TTL) return false;
 
-  const token = await admin.auth().createCustomToken(ADMIN_UID, { admin: true });
+  const token = await getAuth().createCustomToken(ADMIN_UID, { admin: true });
   const link = `${SITE_URL.replace(/\/$/, "")}/enter/?t=${encodeURIComponent(token)}`;
 
   await tg("sendMessage", {
