@@ -6,7 +6,9 @@
 // а в браузере открывается ссылка на живой сайт.
 
 // Ссылка по умолчанию — на сайт на Firebase, а не на localhost (иначе 404 без dev).
-const SITE_URL = (process.env.SITE_URL ?? "https://lastcode887.web.app").replace(/\/$/, "");
+// Если в .env.local вдруг остался localhost — игнорируем его и берём сайт на Firebase.
+const rawSite = (process.env.SITE_URL ?? "").trim();
+const SITE_URL = (rawSite.startsWith("http") && !/localhost|127\.0\.0\.1/.test(rawSite) ? rawSite : "https://lastcode887.web.app").replace(/\/$/, "");
 
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
