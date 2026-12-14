@@ -21,6 +21,12 @@ service cloud.firestore {
       );
     }
 
+    // Страницы сайта. Опубликованные видит любой человек, остальное — только админ.
+    match /pages/{slug} {
+      allow get, list: if resource.data.published == true || isAdmin();
+      allow create, delete, update: if isAdmin();
+    }
+
     // Настройки сайта (ключ ИИ и провайдер). Читает и меняет только админ.
     match /settings/{docId} {
       allow read, write: if isAdmin();

@@ -36,3 +36,40 @@ export const kindLabels: Record<Kind, string> = {
   bot: "Бот",
   repo: "Код",
 };
+
+export type PageType = "portfolio" | "about" | "contacts" | "analytics" | "custom";
+
+export type SitePage = {
+  id?: string;
+  slug: string;
+  title: string;
+  type: PageType;
+  body: string;
+  email?: string;
+  telegram?: string;
+  github?: string;
+  published: boolean;
+  order: number;
+  createdAt?: { seconds: number } | null;
+  updatedAt?: { seconds: number } | null;
+};
+
+export const pageTypeLabels: Record<PageType, string> = {
+  portfolio: "Портфолио",
+  about: "Обо мне",
+  contacts: "Контакты",
+  analytics: "Аналитика",
+  custom: "Своя страница",
+};
+
+export const emptyPage: SitePage = {
+  slug: "",
+  title: "",
+  type: "custom",
+  body: "",
+  email: "",
+  telegram: "",
+  github: "",
+  published: false,
+  order: 100,
+};

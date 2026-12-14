@@ -10,31 +10,54 @@ import {
   doc,
   getDocs,
   serverTimestamp,
+  setDoc,
   updateDoc,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import { Project, emptyProject, kindLabels } from "@/lib/types";
+import {
+  Project,
+  SitePage,
+  emptyPage,
+  emptyProject,
+  kindLabels,
+  pageTypeLabels,
+} from "@/lib/types";
+import { pageHref } from "@/lib/pages";
 import ProjectForm from "@/components/ProjectForm";
+import PageForm from "@/components/PageForm";
+import { site } from "@/content/site";
+
+type Tab = "projects" | "pages";
 
 export default function AdminPage() {
   const [user, setUser] = useState<User | null>(null);
   const [checked, setChecked] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [tab, setTab] = useState<Tab>("projects");
   const [projects, setProjects] = useState<Project[]>([]);
+  const [pages, setPages] = useState<SitePage[]>([]);
   const [editing, setEditing] = useState<Project | null>(null);
+  const [editingPage, setEditingPage] = useState<SitePage | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const snap = await getDocs(collection(db, "projects"));
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Project);
+      const [projectSnap, pageSnap] = await Promise.all([
+        getDocs(collection(db, "projects")),
+        getDocs(collection(db, "pages")),
+      ]);
+      const list = projectSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Project);
       list.sort(
         (a, b) =>
           (a.order ?? 999) - (b.order ?? 999) ||
           (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)
       );
       setProjects(list);
+
+      const pageList = pageSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as SitePage);
+      pageList.sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
+      setPages(pageList);
       setError("");
     } catch (e) {
       setError((e as Error).message);
@@ -98,6 +121,105 @@ export default function AdminPage() {
     }
   }
 
+  function pagePayload(p: SitePage, createdAt: unknown) {
+    return {
+      slug: p.slug,
+      title: p.title,
+      type: p.type,
+      body: p.body ?? "",
+      email: p.email ?? "",
+      telegram: p.telegram ?? "",
+      github: p.github ?? "",
+      published: p.published,
+      order: p.order ?? 100,
+      createdAt,
+      updatedAt: serverTimestamp(),
+    };
+  }
+
+  async function savePage(p: SitePage) {
+    setSaving(true);
+    try {
+      await setDoc(
+        doc(db, "pages", p.slug),
+        pagePayload(p, p.createdAt ?? serverTimestamp())
+      );
+      if (p.id && p.id !== p.slug) await deleteDoc(doc(db, "pages", p.id));
+      setEditingPage(null);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function togglePage(p: SitePage) {
+    if (!p.id) return;
+    try {
+      await updateDoc(doc(db, "pages", p.id), { published: !p.published });
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function removePage(p: SitePage) {
+    if (!p.id) return;
+    if (!window.confirm(`Удалить страницу «${p.title}»? Это навсегда.`)) return;
+    try {
+      await deleteDoc(doc(db, "pages", p.id));
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function seedPages() {
+    const defaults: SitePage[] = [
+      { slug: "portfolio", title: "Портфолио", type: "portfolio", body: "", published: true, order: 10 },
+      {
+        slug: "about",
+        title: "Обо мне",
+        type: "about",
+        body: site.about,
+        published: true,
+        order: 20,
+      },
+      {
+        slug: "contacts",
+        title: "Контакты",
+        type: "contacts",
+        body: "",
+        email: site.links.email,
+        telegram: site.links.telegram,
+        github: site.links.github,
+        published: true,
+        order: 30,
+      },
+      {
+        slug: "analytics",
+        title: "Аналитика",
+        type: "analytics",
+        body: "",
+        published: true,
+        order: 40,
+      },
+    ];
+    setSaving(true);
+    try {
+      for (const p of defaults) {
+        if (pages.some((x) => x.id === p.slug)) continue;
+        await setDoc(doc(db, "pages", p.slug), pagePayload(p, serverTimestamp()));
+      }
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (!checked) return <div className="page">Проверяю вход…</div>;
 
   if (!user) {
@@ -142,7 +264,9 @@ export default function AdminPage() {
       <div className="spread" style={{ marginBottom: 20 }}>
         <div>
           <div className="mono">Админка</div>
-          <h1 style={{ fontSize: 36, margin: "8px 0 0" }}>Проекты</h1>
+          <h1 style={{ fontSize: 36, margin: "8px 0 0" }}>
+            {tab === "projects" ? "Проекты" : "Страницы"}
+          </h1>
         </div>
         <div className="row">
           <Link href="/" className="btn ghost small">
@@ -154,70 +278,141 @@ export default function AdminPage() {
         </div>
       </div>
 
-      {error ? <div className="notice">{error}</div> : null}
-
-      <div className="panel">
-        <div className="stats">
-          <div className="stat">
-            <b>{projects.length}</b>
-            <span>всего проектов</span>
-          </div>
-          <div className="stat">
-            <b>{live}</b>
-            <span>на сайте</span>
-          </div>
-          <div className="stat">
-            <b>{views}</b>
-            <span>просмотров</span>
-          </div>
-        </div>
+      <div className="row" style={{ marginBottom: 16 }}>
+        <button
+          className={`chip ${tab === "projects" ? "on" : ""}`}
+          onClick={() => setTab("projects")}
+        >
+          Проекты
+        </button>
+        <button className={`chip ${tab === "pages" ? "on" : ""}`} onClick={() => setTab("pages")}>
+          Страницы
+        </button>
       </div>
 
-      {editing ? (
-        <ProjectForm
-          initial={editing}
+      {error ? <div className="notice">{error}</div> : null}
+
+      {tab === "projects" ? (
+        <>
+          <div className="panel">
+            <div className="stats">
+              <div className="stat">
+                <b>{projects.length}</b>
+                <span>всего проектов</span>
+              </div>
+              <div className="stat">
+                <b>{live}</b>
+                <span>на сайте</span>
+              </div>
+              <div className="stat">
+                <b>{views}</b>
+                <span>просмотров</span>
+              </div>
+            </div>
+          </div>
+
+          {editing ? (
+            <ProjectForm
+              initial={editing}
+              saving={saving}
+              onSave={save}
+              onCancel={() => setEditing(null)}
+            />
+          ) : (
+            <>
+              <div className="row" style={{ marginBottom: 16 }}>
+                <button className="btn" onClick={() => setEditing({ ...emptyProject })}>
+                  + Новый проект
+                </button>
+              </div>
+
+              <div className="panel">
+                {projects.length === 0 ? (
+                  <p className="muted" style={{ margin: 0 }}>
+                    Пока нет проектов.
+                  </p>
+                ) : (
+                  projects.map((p) => (
+                    <div className="list-row" key={p.id}>
+                      <div className="row" style={{ minWidth: 0 }}>
+                        {p.cover ? (
+                          <img className="thumbs" src={p.cover} alt="" />
+                        ) : (
+                          <div className="thumbs blank">—</div>
+                        )}
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 500 }}>{p.title}</div>
+                          <div className="muted" style={{ fontSize: 12 }}>
+                            {kindLabels[p.kind] ?? p.kind} · {p.views ?? 0} просм. ·{" "}
+                            {p.published ? "на сайте" : "скрыт"}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="row">
+                        <button className="btn ghost small" onClick={() => toggle(p)}>
+                          {p.published ? "Скрыть" : "Опубликовать"}
+                        </button>
+                        <button className="btn ghost small" onClick={() => setEditing(p)}>
+                          Изменить
+                        </button>
+                        <button className="btn danger small" onClick={() => remove(p)}>
+                          Удалить
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
+        </>
+      ) : editingPage ? (
+        <PageForm
+          initial={editingPage}
           saving={saving}
-          onSave={save}
-          onCancel={() => setEditing(null)}
+          onSave={savePage}
+          onCancel={() => setEditingPage(null)}
         />
       ) : (
         <>
-          <div className="row" style={{ marginBottom: 16 }}>
-            <button className="btn" onClick={() => setEditing({ ...emptyProject })}>
-              + Новый проект
+          <div className="row" style={{ marginBottom: 16, flexWrap: "wrap" }}>
+            <button className="btn" onClick={() => setEditingPage({ ...emptyPage })}>
+              + Новая страница
+            </button>
+            <button className="btn ghost" onClick={seedPages} disabled={saving}>
+              Добавить стандартные
             </button>
           </div>
 
+          <p className="muted" style={{ fontSize: 13 }}>
+            Выключенная страница пропадает из меню и открывается как «Страница не найдена».
+            Главная страница (/) работает всегда.
+          </p>
+
           <div className="panel">
-            {projects.length === 0 ? (
+            {pages.length === 0 ? (
               <p className="muted" style={{ margin: 0 }}>
-                Пока нет проектов.
+                Пока нет страниц. Нажми «Добавить стандартные»: появятся портфолио, обо мне,
+                контакты и аналитика.
               </p>
             ) : (
-              projects.map((p) => (
+              pages.map((p) => (
                 <div className="list-row" key={p.id}>
-                  <div className="row" style={{ minWidth: 0 }}>
-                    {p.cover ? (
-                      <img className="thumbs" src={p.cover} alt="" />
-                    ) : (
-                      <div className="thumbs blank">—</div>
-                    )}
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 500 }}>{p.title}</div>
-                      <div className="muted" style={{ fontSize: 12 }}>
-                        {kindLabels[p.kind] ?? p.kind} · {p.views ?? 0} просм. ·{" "}
-                        {p.published ? "на сайте" : "скрыт"}
-                      </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 500 }}>{p.title || p.slug}</div>
+                    <div className="muted" style={{ fontSize: 12 }}>
+                      {pageTypeLabels[p.type] ?? p.type} · {pageHref(p.slug)} ·{" "}
+                      {p.published ? "на сайте" : "скрыта"}
                     </div>
                   </div>
                   <div className="row">
-                    <button className="btn ghost small" onClick={() => toggle(p)}>
+                    <button className="btn ghost small" onClick={() => togglePage(p)}>
                       {p.published ? "Скрыть" : "Опубликовать"}
                     </button>
-                    <button className="btn ghost small" onClick={() => setEditing(p)}>
+                    <button className="btn ghost small" onClick={() => setEditingPage(p)}>
                       Изменить
                     </button>
-                    <button className="btn danger small" onClick={() => remove(p)}>
+                    <button className="btn danger small" onClick={() => removePage(p)}>
                       Удалить
                     </button>
                   </div>
