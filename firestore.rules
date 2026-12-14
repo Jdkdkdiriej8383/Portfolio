@@ -21,6 +21,11 @@ service cloud.firestore {
       );
     }
 
+    // Настройки сайта (ключ ИИ и провайдер). Читает и меняет только админ.
+    match /settings/{docId} {
+      allow read, write: if isAdmin();
+    }
+
     // Всё остальное закрыто.
     match /{document=**} {
       allow read, write: if false;

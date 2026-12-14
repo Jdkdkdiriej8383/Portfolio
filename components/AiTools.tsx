@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { db, firebaseReady } from "@/lib/firebase";
 import { Provider, coverUrl, draftProject, fixText } from "@/lib/ai";
 
 type Props = {
@@ -27,9 +29,30 @@ export default function AiTools(props: Props) {
   const [coverPrompt, setCoverPrompt] = useState("");
 
   useEffect(() => {
-    setKey(localStorage.getItem("aiKey") ?? "");
     const p = localStorage.getItem("aiProvider");
     if (p === "groq" || p === "gemini") setProvider(p);
+    const local = localStorage.getItem("aiKey") ?? "";
+    if (local) {
+      setKey(local);
+      return;
+    }
+    if (!firebaseReady) return;
+    // Ключа нет в этом браузере — берём тот, что сохранён в базе.
+    // База отдаёт его только вошедшему админу.
+    void (async () => {
+      try {
+        const snap = await getDoc(doc(db, "settings", "ai"));
+        if (!snap.exists()) return;
+        const data = snap.data() as { groqKey?: string; geminiKey?: string };
+        const stored = p === "gemini" ? data.geminiKey : data.groqKey;
+        if (stored) {
+          setKey(stored);
+          localStorage.setItem("aiKey", stored);
+        }
+      } catch {
+        // нет прав или нет сети — просто ждём ключ из поля ниже
+      }
+    })();
   }, []);
 
   function saveKey(value: string, nextProvider: Provider) {
@@ -37,6 +60,13 @@ export default function AiTools(props: Props) {
     setProvider(nextProvider);
     localStorage.setItem("aiKey", value);
     localStorage.setItem("aiProvider", nextProvider);
+  }
+
+  // В базу пишем не на каждую букву, а когда поле теряет фокус.
+  function saveKeyToDb(value: string, nextProvider: Provider) {
+    if (!firebaseReady || !value.trim()) return;
+    const patch = nextProvider === "gemini" ? { geminiKey: value, provider: "gemini" } : { groqKey: value, provider: "groq" };
+    void setDoc(doc(db, "settings", "ai"), patch, { merge: true }).catch(() => {});
   }
 
   async function run(label: string, job: () => Promise<void>) {
@@ -151,10 +181,11 @@ export default function AiTools(props: Props) {
             placeholder="gsk_… или AIza…"
             value={key}
             onChange={(e) => saveKey(e.target.value, provider)}
+            onBlur={(e) => saveKeyToDb(e.target.value, provider)}
           />
         </div>
         <p className="muted" style={{ fontSize: 12 }}>
-          Ключ хранится только в этом браузере (localStorage). На сервер он не уходит.
+          Ключ хранится в базе и открывается только вошедшему админу. В коде сайта его нет.
         </p>
       </details>
     </div>
