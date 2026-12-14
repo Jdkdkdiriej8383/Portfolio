@@ -23,6 +23,51 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Мягкое свечение за содержимым: два пятна, которые медленно двигаются. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 32% at 22% 18%, rgba(184, 242, 74, 0.13), transparent 70%),
+    radial-gradient(42% 36% at 82% 12%, rgba(90, 140, 255, 0.12), transparent 70%),
+    radial-gradient(50% 40% at 50% 95%, rgba(255, 120, 90, 0.07), transparent 70%);
+  animation: drift 24s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(-2%, -1%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(2%, 2%, 0) scale(1.08);
+  }
+}
+
+/* Тонкая сетка поверх фона. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(70% 60% at 50% 0%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(70% 60% at 50% 0%, #000 30%, transparent 100%);
+}
+
+.page {
+  position: relative;
+  z-index: 1;
+}
+
 a {
   color: var(--text);
   text-decoration: none;
@@ -37,6 +82,159 @@ a:hover {
   max-width: 1040px;
   margin: 0 auto;
   padding: 48px 20px 96px;
+}
+
+/* Верхний блок */
+.hero {
+  position: relative;
+}
+.hero h1 {
+  background: linear-gradient(180deg, #ffffff 10%, #a7adb3 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border: 1px solid #2c3a1d;
+  border-radius: 999px;
+  background: rgba(184, 242, 74, 0.06);
+  color: var(--accent);
+  font-size: 13px;
+}
+.status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 rgba(184, 242, 74, 0.6);
+  animation: pulse 2.2s infinite;
+}
+@keyframes pulse {
+  70% {
+    box-shadow: 0 0 0 9px rgba(184, 242, 74, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(184, 242, 74, 0);
+  }
+}
+
+/* Полоса со счётчиками */
+.stats-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 28px;
+}
+.stats-bar div {
+  display: flex;
+  flex-direction: column;
+}
+.stats-bar b {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.stats-bar span {
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-family: ui-monospace, monospace;
+}
+
+/* Заголовок секции с линией */
+.section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 8px 0 18px;
+}
+.section-title h2 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-family: ui-monospace, monospace;
+  color: var(--text);
+}
+.section-title .count {
+  font-size: 12px;
+  color: var(--muted);
+}
+.section-title .rule {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* Появление и наведение карточек */
+.card {
+  animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.card .cover,
+.card .cover-fallback {
+  transition: transform 0.4s ease, filter 0.4s ease;
+}
+.card:hover .cover,
+.card:hover .cover-fallback {
+  transform: scale(1.045);
+  filter: saturate(1.08);
+}
+.card .body {
+  transition: background 0.2s ease;
+}
+.card:hover .body {
+  background: rgba(255, 255, 255, 0.012);
+}
+
+/* Скелетон загрузки */
+.skeleton {
+  background: linear-gradient(90deg, #14161a 25%, #1c1f24 50%, #14161a 75%);
+  background-size: 200% 100%;
+  animation: shine 1.3s linear infinite;
+  border-radius: 14px;
+  height: 260px;
+}
+@keyframes shine {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+.card {
+  box-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
+}
+.card:hover {
+  box-shadow: 0 18px 40px -24px rgba(184, 242, 74, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  .card,
+  .status i,
+  .skeleton {
+    animation: none;
+  }
 }
 
 .page.wide {
@@ -141,6 +339,7 @@ p {
   aspect-ratio: 16 / 9;
   width: 100%;
   object-fit: cover;
+  overflow: hidden;
   background: linear-gradient(135deg, #15171a, #1e2126);
   display: block;
   border-bottom: 1px solid var(--line);

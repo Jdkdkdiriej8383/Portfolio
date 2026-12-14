@@ -58,13 +58,42 @@ export default function Home() {
       <header className="hero">
         <div className="mono">{site.role}</div>
         <h1>{site.name}</h1>
-        <p className="about">{site.about}</p>
+        <div className="status">
+          <i />
+          {site.status}
+        </div>
+        <p className="about" style={{ marginTop: 20 }}>
+          {site.about}
+        </p>
         <div className="links">
           {site.links.telegram ? <a href={site.links.telegram} target="_blank">Telegram</a> : null}
           {site.links.github ? <a href={site.links.github} target="_blank">GitHub</a> : null}
           {site.links.email ? <a href={`mailto:${site.links.email}`}>{site.links.email}</a> : null}
         </div>
       </header>
+
+      {firebaseReady ? (
+        <div className="stats-bar">
+          <div>
+            <b>{projects.length}</b>
+            <span>проектов</span>
+          </div>
+          <div>
+            <b>{projects.reduce((sum, p) => sum + (p.views ?? 0), 0)}</b>
+            <span>просмотров</span>
+          </div>
+          <div>
+            <b>{tags.length}</b>
+            <span>тегов</span>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="section-title">
+        <h2>Проекты</h2>
+        <span className="count">{visible.length ? `${visible.length} шт.` : ""}</span>
+        <span className="rule" />
+      </div>
 
       <div className="filters">
         {(
@@ -115,13 +144,22 @@ export default function Home() {
       ) : null}
 
       {!firebaseReady ? null : loading ? (
-        <p className="muted">Загружаю…</p>
+        <div className="grid">
+          <div className="skeleton" />
+          <div className="skeleton" />
+          <div className="skeleton" />
+        </div>
       ) : visible.length === 0 ? (
         <p className="muted">Пока пусто. Добавь проекты в админке.</p>
       ) : (
         <div className="grid">
-          {visible.map((p) => (
-            <button key={p.id} className="card" onClick={() => review(p)}>
+          {visible.map((p, i) => (
+            <button
+              key={p.id}
+              className="card"
+              onClick={() => review(p)}
+              style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}
+            >
               {p.cover ? (
                 <img className="cover" src={p.cover} alt="" loading="lazy" />
               ) : (
