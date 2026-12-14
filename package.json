@@ -8,6 +8,7 @@
         "admin": "node --env-file=.env.local scripts/admin.mjs",
     "padmin": "node --env-file=.env.local scripts/admin.mjs",
     "chatid": "node --env-file=.env.local scripts/chatid.mjs",
+    "rules": "node scripts/rules.mjs",
     "deploy": "npm run build && firebase deploy --only hosting,firestore"
   },
   "dependencies": {

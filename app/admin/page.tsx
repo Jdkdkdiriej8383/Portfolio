@@ -42,11 +42,12 @@ export default function AdminPage() {
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
+    let problem = "";
+
+    // Проекты и страницы грузим по отдельности: ошибка в одной части
+    // не должна скрывать другую.
     try {
-      const [projectSnap, pageSnap] = await Promise.all([
-        getDocs(collection(db, "projects")),
-        getDocs(collection(db, "pages")),
-      ]);
+      const projectSnap = await getDocs(collection(db, "projects"));
       const list = projectSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Project);
       list.sort(
         (a, b) =>
@@ -54,14 +55,23 @@ export default function AdminPage() {
           (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)
       );
       setProjects(list);
+    } catch (e) {
+      problem = `Проекты не загрузились: ${(e as Error).message}`;
+    }
 
+    try {
+      const pageSnap = await getDocs(collection(db, "pages"));
       const pageList = pageSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as SitePage);
       pageList.sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
       setPages(pageList);
-      setError("");
     } catch (e) {
-      setError((e as Error).message);
+      const msg = (e as Error).message;
+      problem = problem
+        ? `${problem}. Страницы не загрузились: ${msg}`
+        : `Страницы не загрузились: ${msg}. Если тут про права — обнови правила базы: npm run deploy или firebase deploy --only firestore:rules`;
     }
+
+    setError(problem);
   }, []);
 
   useEffect(() => {

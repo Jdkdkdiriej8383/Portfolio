@@ -27,7 +27,8 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
-      # Правила Firestore добавятся в команду ("hosting,firestore"), когда база будет создана.
+      # Только сайт. Правила базы выкладываются отдельно: npm run rules
+      # (у ключа нет права на проверку включения Firestore API).
       - name: Deploy hosting
         run: npx --yes firebase-tools deploy --only hosting --project lastcode887 --non-interactive
         env:
