@@ -5,7 +5,8 @@
     "dev": "next dev",
     "build": "next build",
     "preview": "npx --yes serve out",
-    "admin": "node --env-file=.env.local scripts/admin.mjs",
+        "admin": "node --env-file=.env.local scripts/admin.mjs",
+    "padmin": "node --env-file=.env.local scripts/admin.mjs",
     "chatid": "node --env-file=.env.local scripts/chatid.mjs",
     "deploy": "npm run build && firebase deploy --only hosting,firestore"
   },
