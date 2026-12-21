@@ -10,7 +10,7 @@ on:
     # Ручной запуск со вкладки «Сайты» в админке
 
 env:
-  NODE_VERSION: "20"
+  NODE_VERSION: "22"
   FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -34,6 +34,18 @@ jobs:
 
       - name: Сборка основного Next.js проекта (out/)
         run: npm run build
+
+      - name: Проверка секретов для сборки внешних сайтов
+        run: |
+          if [ -z "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT не задан в Secrets репозитория"
+            exit 1
+          fi
+          if [ -z "${{ secrets.FIREBASE_PROJECT_ID }}" ]; then
+            echo "::error::FIREBASE_PROJECT_ID не задан в Secrets репозитория"
+            exit 1
+          fi
+          echo "Секреты OK"
 
       - name: Сборка внешних сайтов из GitHub (out/sites/<slug>/)
         env:
