@@ -1,9 +1,4 @@
-// Работа с карточками сайтов (добавленные GitHub-репозитории).
-// В текущей архитектуре (статический экспорт Next.js, нет бэкенд-сервера)
-// эти функции пока только формируют данные для Firestore.
-// Фактическая сборка/раздача требует отдельного бэкенда — см. блок «Архитектура» в结论е аудита.
-
-import { doc, getDoc, setDoc, deleteDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, deleteDoc, updateDoc } from "firebase/firestore";
 import { db } from "./firebase";
 import { Site, emptySite } from "./types";
 
@@ -39,8 +34,8 @@ export async function loadSites(): Promise<Site[]> {
   const list = (data.sites ?? []).map((s) => ({ ...emptySite, ...s }) as Site);
   list.sort(
     (a, b) =>
-      (Number((b.updatedAt as { seconds?: number } | undefined)?.seconds) ?? 0) -
-      (Number((a.updatedAt as { seconds?: number } | undefined)?.seconds) ?? 0)
+      (Number((b.updatedAt as number | undefined) ?? 0) -
+        Number((a.updatedAt as number | undefined) ?? 0))
   );
   return list;
 }
@@ -49,9 +44,10 @@ export async function saveSite(site: Site): Promise<void> {
   const snap = await getDoc(doc(db, "settings", "sites"));
   const existing = snap.exists() ? (snap.data() as { sites?: Site[] }).sites ?? [] : [];
   const idx = existing.findIndex((s) => s.id === site.id || s.slug === site.slug);
-  const payload = { ...site, updatedAt: serverTimestamp() };
+  const now = Date.now();
+  const payload = { ...site, updatedAt: now };
   if (idx === -1) {
-    existing.push({ ...payload, createdAt: serverTimestamp() });
+    existing.push({ ...payload, createdAt: now });
   } else {
     existing[idx] = { ...existing[idx], ...payload };
   }
@@ -74,6 +70,6 @@ export async function setSiteStatus(site: Site, patch: Partial<Site>): Promise<v
   const existing = (snap.data() as { sites?: Site[] }).sites ?? [];
   const idx = existing.findIndex((s) => s.id === site.id);
   if (idx === -1) return;
-  existing[idx] = { ...existing[idx], ...patch, updatedAt: serverTimestamp() };
+  existing[idx] = { ...existing[idx], ...patch, updatedAt: Date.now() };
   await setDoc(doc(db, "settings", "sites"), { sites: existing });
 }
