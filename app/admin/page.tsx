@@ -355,6 +355,7 @@ export default function AdminPage() {
 
   const views = projects.reduce((sum, p) => sum + (p.views ?? 0), 0);
   const live = projects.filter((p) => p.published).length;
+  const editingSiteId = editingSite?.id;
 
   return (
     <div className="page wide">
@@ -470,94 +471,150 @@ export default function AdminPage() {
             </>
           )}
         </>
-      ) : editingPage ? (
-        <PageForm
-          initial={editingPage}
-          saving={saving}
-          onSave={savePage}
-          onCancel={() => setEditingPage(null)}
-        />
-      ) : tab === "sites" ? (
+      ) : tab === "pages" ? (
         <>
-          <div className="row" style={{ marginBottom: 16, flexWrap: "wrap" }}>
-            <button className="btn" onClick={() => setEditingSite({ ...emptySite })}>
-              + Добавить сайт
-            </button>
-            <button
-              className="btn ghost"
-              onClick={runBuildNow}
-              disabled={building || !process.env.NEXT_PUBLIC_GITHUB_PAT}
-            >
-              {building ? "Сборка…" : "Запустить сборку сейчас"}
-            </button>
-          </div>
+          {editingPage ? (
+            <PageForm
+              initial={editingPage}
+              saving={saving}
+              onSave={savePage}
+              onCancel={() => setEditingPage(null)}
+            />
+          ) : (
+            <>
+              <div className="row" style={{ marginBottom: 16, flexWrap: "wrap" }}>
+                <button className="btn" onClick={() => setEditingPage({ ...emptyPage })}>
+                  + Новая страница
+                </button>
+                <button className="btn ghost" onClick={seedPages} disabled={saving}>
+                  Добавить стандартные
+                </button>
+              </div>
 
-          <p className="muted" style={{ fontSize: 13 }}>
-            Добавляет карточку сайта из GitHub-репозитория. Сборка и автодеплой
-            ходят через GitHub Actions (расписание каждые 15 мин, push, или кнопка
-            ниже). После деплоя сайт открывается по адресу в карточке сайта.
-          </p>
-          {buildError ? (
-            <div className="notice" style={{ marginBottom: 12 }}>
-              {buildError}
-            </div>
-          ) : null}
-
-          <div className="panel">
-            {sites.length === 0 ? (
-              <p className="muted" style={{ margin: 0 }}>
-                Пока нет сайтов. Нажми «Добавить сайт».
+              <p className="muted" style={{ fontSize: 13 }}>
+                Выключенная страница пропадает из меню и открывается как «Страница не найдена».
+                Главная страница (/) работает всегда.
               </p>
-            ) : (
-              sites.map((s) => (
-                <div className="list-row" key={s.id}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 500 }}>{s.title}</div>
-                    <div className="muted" style={{ fontSize: 12 }}>
-                      <span>{siteUrl(s, "https://ваш-сайт.web.app")}</span>
-                      &nbsp;·&nbsp;
-                      <span className={`status status-${s.status}`}>{s.status}</span>
-                      {s.lastCommit && (
-                        <>
-                          &nbsp;·&nbsp;
-                          <span>коммит {s.lastCommit.slice(0, 7)}</span>
-                        </>
-                      )}
-                      {s.lastError && <span>· ошибка: {s.lastError}</span>}
+
+              <div className="panel">
+                {pages.length === 0 ? (
+                  <p className="muted" style={{ margin: 0 }}>
+                    Пока нет страниц. Нажми «Добавить стандартные»: появятся портфолио, обо мне,
+                    контакты и аналитика.
+                  </p>
+                ) : (
+                  pages.map((p) => (
+                    <div className="list-row" key={p.id}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 500 }}>{p.title || p.slug}</div>
+                        <div className="muted" style={{ fontSize: 12 }}>
+                          {pageTypeLabels[p.type] ?? p.type} · {pageHref(p.slug)} ·{" "}
+                          {p.published ? "на сайте" : "скрыта"}
+                        </div>
+                      </div>
+                      <div className="row">
+                        <button className="btn ghost small" onClick={() => togglePage(p)}>
+                          {p.published ? "Скрыть" : "Опубликовать"}
+                        </button>
+                        <button className="btn ghost small" onClick={() => setEditingPage(p)}>
+                          Изменить
+                        </button>
+                        <button className="btn danger small" onClick={() => removePage(p)}>
+                          Удалить
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  <div className="row">
-                    <button
-                      className="btn ghost small"
-                      onClick={() => window.open(siteUrl(s, "https://ваш-сайт.web.app"), "_blank")}
-                    >
-                      Открыть
-                    </button>
-                    {editingSite?.id === s.id ? (
-                      <button className="btn ghost small" onClick={() => setEditingSite(null)}>
-                        Отмена
-                      </button>
-                    ) : (
-                      <button className="btn ghost small" onClick={() => setEditingSite(s)}>
-                        Изменить
-                      </button>
-                    )}
-                    <button className="btn danger small" onClick={() => removeSite(s)}>
-                      Удалить
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
         </>
       ) : (
-        <SiteForm
-          initial={editingSite ?? emptySite}
-          saving={saving}
-          onSave={saveSite}
-          onCancel={() => setEditingSite(null)}
-        />
+        <>
+          {editingSite ? (
+            <SiteForm
+              initial={editingSite}
+              saving={saving}
+              onSave={saveSite}
+              onCancel={() => setEditingSite(null)}
+            />
+          ) : (
+            <>
+              <div className="row" style={{ marginBottom: 16, flexWrap: "wrap" }}>
+                <button className="btn" onClick={() => setEditingSite({ ...emptySite })}>
+                  + Добавить сайт
+                </button>
+                <button
+                  className="btn ghost"
+                  onClick={runBuildNow}
+                  disabled={building || !process.env.NEXT_PUBLIC_GITHUB_PAT}
+                >
+                  {building ? "Сборка…" : "Запустить сборку сейчас"}
+                </button>
+              </div>
+
+              <p className="muted" style={{ fontSize: 13 }}>
+                Добавляет карточку сайта из GitHub-репозитория. Сборка и автодеплой ходят через
+                GitHub Actions (расписание каждые 15 мин, push, или кнопка ниже). После деплоя сайт
+                открывается по адресу в карточке сайта.
+              </p>
+              {buildError ? (
+                <div className="notice" style={{ marginBottom: 12 }}>
+                  {buildError}
+                </div>
+              ) : null}
+
+              <div className="panel">
+                {sites.length === 0 ? (
+                  <p className="muted" style={{ margin: 0 }}>
+                    Пока нет сайтов. Нажми «Добавить сайт».
+                  </p>
+                ) : (
+                  sites.map((s) => (
+                    <div className="list-row" key={s.id}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 500 }}>{s.title}</div>
+                        <div className="muted" style={{ fontSize: 12 }}>
+                          <span>{siteUrl(s, "https://ваш-сайт.web.app")}</span>
+                          &nbsp;·&nbsp;
+                          <span className={`status status-${s.status}`}>{s.status}</span>
+                          {s.lastCommit && (
+                            <>
+                              &nbsp;·&nbsp;
+                              <span>коммит {s.lastCommit.slice(0, 7)}</span>
+                            </>
+                          )}
+                          {s.lastError && <span>· ошибка: {s.lastError}</span>}
+                        </div>
+                      </div>
+                      <div className="row">
+                        <button
+                          className="btn ghost small"
+                          onClick={() => window.open(siteUrl(s, "https://ваш-сайт.web.app"), "_blank")}
+                        >
+                          Открыть
+                        </button>
+                        {editingSiteId === s.id ? (
+                          <button className="btn ghost small" onClick={() => setEditingSite(null)}>
+                            Отмена
+                          </button>
+                        ) : (
+                          <button className="btn ghost small" onClick={() => setEditingSite(s)}>
+                            Изменить
+                          </button>
+                        )}
+                        <button className="btn danger small" onClick={() => removeSite(s)}>
+                          Удалить
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
+        </>
       )}
     </div>
   );
