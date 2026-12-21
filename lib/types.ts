@@ -73,3 +73,28 @@ export const emptyPage: SitePage = {
   published: false,
   order: 100,
 };
+
+export type SiteBuildStatus = "pending" | "building" | "ready" | "error";
+
+export type Site = {
+  id?: string;
+  title: string;
+  slug: string;
+  repoUrl: string;
+  status: SiteBuildStatus;
+  lastCommit?: string | null;
+  lastError?: string | null;
+  lastLog?: string | null;
+  updatedAt?: unknown;
+  createdAt?: unknown;
+};
+
+export const emptySite: Site = {
+  title: "",
+  slug: "",
+  repoUrl: "",
+  status: "pending",
+  lastCommit: null,
+  lastError: null,
+  lastLog: null,
+};

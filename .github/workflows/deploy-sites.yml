@@ -1,0 +1,50 @@
+name: Build & deploy portfolio + external sites
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Каждые 15 минут — проверяем внешние сайты на новые коммиты
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    # Ручной запуск со вкладки «Сайты» в админке
+
+env:
+  NODE_VERSION: "20"
+  FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout репозитория портфолио
+        uses: actions/checkout@v4
+
+      - name: Установка Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Установка зависимостей
+        run: npm ci
+
+      - name: Сборка основного Next.js проекта (out/)
+        run: npm run build
+
+      - name: Сборка внешних сайтов из GitHub (out/sites/<slug>/)
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/build-sites.mjs
+
+      - name: Деплой в Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: "${{ secrets.GITHUB_TOKEN }}"
+          firebaseServiceAccount: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}"
+          channelId: live
+          projectId: ${{ secrets.FIREBASE_PROJECT_ID }}

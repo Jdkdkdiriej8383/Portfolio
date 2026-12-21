@@ -24,12 +24,17 @@ export default function PageView({ slug: fixedSlug }: { slug?: string }) {
       setSlug(fixedSlug);
       return;
     }
-    const path = window.location.pathname.replace(/^\/+|\/+$/g, "");
-    if (path && path !== "p") {
-      setSlug(decodeURIComponent(path.split("/")[0]));
+    const path = window.location.pathname.split("/").filter(Boolean);
+    if (path.length === 0) {
+      setSlug("");
       return;
     }
-    setSlug(new URLSearchParams(window.location.search).get("slug") ?? "");
+    // Роут /sites/<slug>/ — второй сегмент — это slug сайта.
+    if (path[0] === "sites") {
+      setSlug(decodeURIComponent(path[1] ?? ""));
+      return;
+    }
+    setSlug(decodeURIComponent(path[0]));
   }, [fixedSlug]);
 
   useEffect(() => {
