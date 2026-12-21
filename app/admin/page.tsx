@@ -576,7 +576,7 @@ export default function AdminPage() {
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 500 }}>{s.title}</div>
                         <div className="muted" style={{ fontSize: 12 }}>
-                          <span>{siteUrl(s, "https://ваш-сайт.web.app")}</span>
+                          <span>{siteUrl(s)}</span>
                           &nbsp;·&nbsp;
                           <span className={`status status-${s.status}`}>{s.status}</span>
                           {s.lastCommit && (
