@@ -10,7 +10,6 @@
     "chatid": "node --env-file=.env.local scripts/chatid.mjs",
     "rules": "node scripts/rules.mjs",
     "build:sites": "node --env-file=.env.local scripts/build-sites.mjs",
-    "build:server": "node --env-file=.env.local scripts/local-build-server.mjs",
     "deploy": "npm run build && firebase deploy --only hosting,firestore"
   },
   "dependencies": {
