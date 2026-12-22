@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { cert, initializeApp } from "firebase-admin/app";
-import { getFirestore, doc, getDoc, setDoc } from "firebase-admin/firestore";
+import { getFirestore } from "firebase-admin/firestore";
 import { execSync } from "node:child_process";
 import {
   existsSync,
@@ -160,9 +160,9 @@ function copyRecursive(src, dest) {
 async function main() {
   mkdirSync(SITES_OUT_DIR, { recursive: true });
 
-  const snap = await getDoc(doc(db, "settings", "sites"));
-  const data = snap.exists() ? (snap.data() || {}) : {};
-  const sites = Array.isArray(data.sites) ? data.sites : [];
+  const snap = await db.collection("settings").doc("sites").get();
+  const data = snap.exists ? snap.data() : {};
+  const sites = Array.isArray(data?.sites) ? data.sites : [];
   if (sites.length === 0) {
     log("Список сайтов пуст (settings/sites). Нечего собирать.");
     return;
@@ -187,7 +187,6 @@ async function main() {
 
       const cloneDir = join(tmpdir(), `build-site-${randomUUID()}`);
       log(`  Клонирую ${repoUrl} ...`);
-      // Клон без указания ветки — подтянет ветку по умолчанию (main/master)
       execSync(`git clone --depth 1 "${repoUrl}" "${cloneDir}"`, {
         stdio: "pipe",
         timeout: 300000,
@@ -198,38 +197,50 @@ async function main() {
       rmSync(siteOutDir, { recursive: true, force: true });
       copyRecursive(buildOut, siteOutDir);
 
-      await setDoc(doc(db, "settings", "sites"), {
-        sites: sites.map((s) => {
-          const isSame = s.slug === slug || s.id === site.id;
-          if (!isSame) return s;
-          return {
-            ...s,
-            status: "ready",
-            lastCommit: latestCommit,
-            lastError: null,
-            lastLog: `Сборка успешна: ${new Date().toISOString()}`,
-            builtAt: new Date().toISOString(),
-          };
-        }),
-      });
+      await db
+        .collection("settings")
+        .doc("sites")
+        .set(
+          {
+            sites: sites.map((s) => {
+              const isSame = s.slug === slug || s.id === site.id;
+              if (!isSame) return s;
+              return {
+                ...s,
+                status: "ready",
+                lastCommit: latestCommit,
+                lastError: null,
+                lastLog: `Сборка успешна: ${new Date().toISOString()}`,
+                builtAt: new Date().toISOString(),
+              };
+            }),
+          },
+          { merge: true }
+        );
       log(`  ✓ Готово: out/sites/${slug}/`);
     } catch (e) {
       const errMsg = e.message || String(e);
       log(`  ✗ Ошибка: ${errMsg}`);
 
       // Не роняем общий деплой — записываем ошибку в карточку сайта
-      await setDoc(doc(db, "settings", "sites"), {
-        sites: sites.map((s) => {
-          const isSame = s.slug === slug || s.id === site.id;
-          if (!isSame) return s;
-          return {
-            ...s,
-            status: "error",
-            lastError: errMsg.slice(0, 1000),
-            lastLog: `Ошибка ${new Date().toISOString()}:\n${errMsg.slice(0, 2000)}`,
-          };
-        }),
-      });
+      await db
+        .collection("settings")
+        .doc("sites")
+        .set(
+          {
+            sites: sites.map((s) => {
+              const isSame = s.slug === slug || s.id === site.id;
+              if (!isSame) return s;
+              return {
+                ...s,
+                status: "error",
+                lastError: errMsg.slice(0, 1000),
+                lastLog: `Ошибка ${new Date().toISOString()}:\n${errMsg.slice(0, 2000)}`,
+              };
+            }),
+          },
+          { merge: true }
+        );
     }
   }
 
