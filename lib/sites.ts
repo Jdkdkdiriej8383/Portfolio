@@ -47,7 +47,7 @@ export async function saveSite(site: Site): Promise<void> {
   const existing = snap.exists() ? (snap.data() as { sites?: Site[] }).sites ?? [] : [];
   const idx = existing.findIndex((s) => s.id === site.id || s.slug === site.slug);
   const now = Date.now();
-  const payload = { ...site, updatedAt: now };
+  const payload = { ...site, id: site.id ?? crypto.randomUUID(), updatedAt: now };
   if (idx === -1) {
     existing.push({ ...payload, createdAt: now });
   } else {
@@ -57,12 +57,18 @@ export async function saveSite(site: Site): Promise<void> {
 }
 
 export async function deleteSite(site: Site): Promise<void> {
-  if (!site.id) return;
+  if (!site.id && !site.slug) return;
   const snap = await getDoc(doc(db, "settings", "sites"));
   if (!snap.exists()) return;
   const existing = (snap.data() as { sites?: Site[] }).sites ?? [];
+  const filtered = existing.filter((s) => {
+    if (site.id && s.id === site.id) return false;
+    if (site.slug && s.slug === site.slug) return false;
+    return true;
+  });
+  if (filtered.length === existing.length) return;
   await setDoc(doc(db, "settings", "sites"), {
-    sites: existing.filter((s) => s.id !== site.id),
+    sites: filtered,
   });
 }
 
