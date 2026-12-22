@@ -8,7 +8,7 @@
 // Переменные подхватываются из .env.local автоматически.
 // ============================================================================
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Подхватываем переменные из .env.local (чтобы скрипт работал локально без export)
