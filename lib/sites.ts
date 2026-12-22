@@ -23,8 +23,10 @@ export function validateSlug(slug: string): { ok: boolean; error?: string } {
 }
 
 export function siteUrl(site: Site, base?: string): string {
+  const slug = site.slug?.trim();
+  if (!slug) return '';
   const b = (base ?? process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '');
-  return b ? `${b}/sites/${site.slug}/` : `/sites/${site.slug}/`;
+  return b ? `${b}/sites/${slug}/` : `/sites/${slug}/`;
 }
 
 export async function loadSites(): Promise<Site[]> {

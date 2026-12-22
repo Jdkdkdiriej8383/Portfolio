@@ -590,8 +590,11 @@ export default function AdminPage() {
                       </div>
                       <div className="row">
                         <button
-                          className="btn ghost small"
-                          onClick={() => window.open(siteUrl(s), "_blank")}
+                          className={`btn ghost small ${!s.slug ? 'disabled' : ''}`}
+                          onClick={() => {
+                            const u = siteUrl(s);
+                            if (u) window.open(u, "_blank");
+                          }}
                         >
                           Открыть
                         </button>
