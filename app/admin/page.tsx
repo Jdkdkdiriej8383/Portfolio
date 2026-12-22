@@ -591,7 +591,7 @@ export default function AdminPage() {
                       <div className="row">
                         <button
                           className="btn ghost small"
-                          onClick={() => window.open(siteUrl(s, "https://ваш-сайт.web.app"), "_blank")}
+                          onClick={() => window.open(siteUrl(s), "_blank")}
                         >
                           Открыть
                         </button>
