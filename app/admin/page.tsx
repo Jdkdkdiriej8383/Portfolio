@@ -233,38 +233,24 @@ export default function AdminPage() {
   }
 
   async function runBuildNow() {
-    const token = process.env.NEXT_PUBLIC_GITHUB_PAT;
-    const repo = process.env.NEXT_PUBLIC_GITHUB_REPO; // "owner/repo"
-    const workflowId = "deploy-sites.yml";
-    if (!token || !repo) {
-      setBuildError(
-        "Нет NEXT_PUBLIC_GITHUB_PAT / NEXT_PUBLIC_GITHUB_REPO в окружении. Добавьте секреты в репозитории GitHub и переменные в .env.local, чтобы запускать сборку из админки.",
-      );
-      return;
-    }
     setBuilding(true);
     setBuildError("");
     try {
-      const res = await fetch(
-        `https://api.github.com/repos/${repo}/actions/workflows/${workflowId}/dispatches`,
-        {
-          method: "POST",
-          headers: {
-            Accept: "application/vnd.github+json",
-            Authorization: `Bearer ${token}`,
-            "content-type": "application/json",
-          },
-          body: JSON.stringify({ ref: "main" }),
-        },
-      );
-      if (res.status === 204) {
-        setBuildError("Сборка запущена в GitHub Actions. Проверьте вкладку Actions в репозитории.");
-      } else {
-        const text = await res.text().catch(() => "");
-        throw new Error(`GitHub Actions ${res.status}: ${text}`);
+      const res = await fetch("http://localhost:3001/build-sites", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || `Сервер вернул ${res.status}`);
       }
+      const body = await res.json().catch(() => ({}));
+      setBuildError(body.message || "Сборка завершена на этом компьютере.");
     } catch (e) {
-      setBuildError((e as Error).message);
+      setBuildError(
+        (e as Error).message ||
+        "Не удалось связаться с локальным сервером сборки. Запустите `npm run build:server` в терминале."
+      );
     } finally {
       setBuilding(false);
     }

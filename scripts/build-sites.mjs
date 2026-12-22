@@ -5,7 +5,30 @@
 // Запуск:  node scripts/build-sites.mjs
 // Требует: FIREBASE_SERVICE_ACCOUNT (JSON сервисного аккаунта Firebase)
 //          GITHUB_TOKEN            (опционально, PAT с правом public_repo)
+// Переменные подхватываются из .env.local автоматически.
 // ============================================================================
+
+import { readFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+
+// Подхватываем переменные из .env.local (чтобы скрипт работал локально без export)
+const envFile = join(process.cwd(), ".env.local");
+if (existsSync(envFile)) {
+  try {
+    const lines = readFileSync(envFile, "utf8").split("\n");
+    for (const line of lines) {
+      const match = line.match(/^([^#\s][^=]*)=(.*)$/);
+      if (match) {
+        const [, key, value] = match;
+        if (!(key in process.env)) {
+          process.env[key] = value.replace(/^"(.*)"$/, "$1");
+        }
+      }
+    }
+  } catch {
+    // игнорируем ошибки чтения .env.local
+  }
+}
 
 import { cert, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
